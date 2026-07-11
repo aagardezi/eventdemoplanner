@@ -67,6 +67,8 @@ export default function AdminEventPage() {
 
   const [hasChanges, setHasChanges] = useState(false);
   const [savingChanges, setSavingChanges] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
 
   const pollingInterval = useRef<any>(null);
   const ideasPollingInterval = useRef<any>(null);
@@ -80,6 +82,15 @@ export default function AdminEventPage() {
       if (ideasPollingInterval.current) clearInterval(ideasPollingInterval.current);
     };
   }, [eventId]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setIsMounted(true);
+  }, []);
+
+  const publicJoinUrl = isMounted && event?.code
+    ? `${window.location.origin.replace('demo-planner-admin', 'demo-planner-public')}/e/${event.code}`
+    : '';
 
   // Track if there are unsaved changes
   useEffect(() => {
@@ -405,14 +416,22 @@ export default function AdminEventPage() {
               <span className="text-xs text-gray-400 uppercase font-semibold">Participant Access Code</span>
               <div className="text-3xl font-extrabold text-blue-600 font-mono mt-1 tracking-wider">{event.code}</div>
             </div>
-            <a
-              href={`/e/${event.code}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm text-blue-500 hover:underline mt-4 block"
-            >
-              Open Participant Join Link &rarr;
-            </a>
+            <div className="flex flex-col space-y-2 mt-4">
+              <a
+                href={publicJoinUrl || `/e/${event.code}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm text-blue-500 hover:underline block"
+              >
+                Open Participant Join Link &rarr;
+              </a>
+              <button
+                onClick={() => setShowQrModal(true)}
+                className="text-sm text-blue-500 hover:underline text-left block cursor-pointer"
+              >
+                Show QR Code &rarr;
+              </button>
+            </div>
           </div>
 
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
@@ -677,6 +696,41 @@ export default function AdminEventPage() {
           )}
         </div>
       </main>
+
+      {showQrModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white p-6 rounded-2xl max-w-sm w-full mx-4 relative flex flex-col items-center shadow-xl">
+            <button
+              onClick={() => setShowQrModal(false)}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 text-2xl font-bold transition cursor-pointer"
+            >
+              &times;
+            </button>
+            <h3 className="text-lg font-bold text-gray-900 mb-4">Participant QR Code</h3>
+            
+            <div className="w-64 h-64 bg-gray-50 flex items-center justify-center mb-4 border border-gray-100 rounded-xl overflow-hidden">
+              {publicJoinUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(publicJoinUrl)}`}
+                  alt="Participant Join QR Code"
+                  className="w-full h-full p-2"
+                />
+              ) : (
+                <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500"></div>
+              )}
+            </div>
+
+            <p className="text-xs text-gray-500 break-all text-center mb-4 font-mono select-all max-w-[280px]">
+              {publicJoinUrl}
+            </p>
+
+            <div className="text-2xl font-bold font-mono tracking-widest bg-gray-100 px-6 py-2 rounded-xl border border-gray-200">
+              {event.code}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
