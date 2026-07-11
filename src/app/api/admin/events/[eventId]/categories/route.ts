@@ -15,6 +15,7 @@ export async function GET(
     const categories = await getCategories(eventId);
     return NextResponse.json(categories);
   } catch (error: any) {
+    console.error('Error fetching categories:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
@@ -39,6 +40,7 @@ export async function PUT(
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
+    console.error('Error saving category tweaks:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

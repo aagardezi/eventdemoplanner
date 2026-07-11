@@ -29,4 +29,13 @@ export interface Category {
   name: string;
   description: string;
   consolidatedDemo: ConsolidatedDemo | null;
+  voteCount?: number;
 }
+
+export interface Vote {
+  sessionId: string;
+  eventId: string;
+  categoryId: string | null;
+  votedAt: any; // Firestore Timestamp
+}
+

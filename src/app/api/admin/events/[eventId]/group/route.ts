@@ -29,6 +29,7 @@ export async function POST(
 
     return NextResponse.json(savedCategories);
   } catch (error: any) {
+    console.error('Error grouping ideas:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

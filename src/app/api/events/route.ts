@@ -12,6 +12,7 @@ export async function GET() {
     const events = await listEvents();
     return NextResponse.json(events);
   } catch (error: any) {
+    console.error('Error listing events:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
     const event = await createEvent(name, code || undefined);
     return NextResponse.json(event, { status: 201 });
   } catch (error: any) {
+    console.error('Error creating event:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

@@ -1,6 +1,7 @@
 import { db } from './firebase-admin';
 import { FieldValue, DocumentSnapshot, Query, QueryDocumentSnapshot } from 'firebase-admin/firestore';
-import { Event, Idea, Category } from './types';
+import { Event, Idea, Category, Vote } from './types';
+
 
 // Helper to convert Firestore doc to typed object
 const toDoc = <T>(doc: DocumentSnapshot | QueryDocumentSnapshot): T => {
@@ -149,6 +150,14 @@ export const saveCategories = async (eventId: string, categories: Omit<Category,
   });
   await batch.commit();
 
+  // Delete existing votes as well
+  const votesSnapshot = await eventRef.collection('votes').get();
+  const votesBatch = db.batch();
+  votesSnapshot.docs.forEach((doc) => {
+    votesBatch.delete(doc.ref);
+  });
+  await votesBatch.commit();
+
   const ideasSnapshot = await eventRef.collection('ideas').get();
   const ideasBatch = db.batch();
   ideasSnapshot.docs.forEach((doc: QueryDocumentSnapshot) => {
@@ -166,6 +175,7 @@ export const saveCategories = async (eventId: string, categories: Omit<Category,
       name: cat.name,
       description: cat.description,
       consolidatedDemo: cat.consolidatedDemo || null,
+      voteCount: 0,
     };
     saveBatch.set(docRef, newCat);
     savedCategories.push(newCat);
@@ -173,6 +183,7 @@ export const saveCategories = async (eventId: string, categories: Omit<Category,
   await saveBatch.commit();
   return savedCategories;
 };
+
 
 export const saveGroupedCategories = async (
   eventId: string,
@@ -187,6 +198,12 @@ export const saveGroupedCategories = async (
   // 1. Delete existing categories
   const existingCats = await categoriesRef.get();
   existingCats.docs.forEach(doc => {
+    batch.delete(doc.ref);
+  });
+
+  // Delete existing votes
+  const existingVotes = await eventRef.collection('votes').get();
+  existingVotes.docs.forEach(doc => {
     batch.delete(doc.ref);
   });
 
@@ -207,9 +224,11 @@ export const saveGroupedCategories = async (
       name: group.name,
       description: group.description,
       consolidatedDemo: null,
+      voteCount: 0,
     };
     batch.set(docRef, newCat);
     savedCategories.push(newCat);
+
 
     if (group.ideaIds && Array.isArray(group.ideaIds)) {
       group.ideaIds.forEach(ideaId => {
@@ -274,3 +293,64 @@ export const assignIdeaToCategory = async (eventId: string, ideaId: string, cate
     categoryId,
   });
 };
+
+// Voting
+export const castVote = async (
+  eventId: string,
+  sessionId: string,
+  categoryId: string | null
+): Promise<void> => {
+  const eventRef = db.collection('events').doc(eventId);
+  const voteRef = eventRef.collection('votes').doc(sessionId);
+  
+  await db.runTransaction(async (transaction) => {
+    const voteDoc = await transaction.get(voteRef);
+    const oldVote = voteDoc.exists ? (voteDoc.data() as Vote) : null;
+    const oldCategoryId = oldVote ? oldVote.categoryId : null;
+
+    // If vote is not changing, do nothing
+    if (oldCategoryId === categoryId) {
+      return;
+    }
+
+    // Retract old vote if it existed
+    if (oldCategoryId) {
+      const oldCatRef = eventRef.collection('categories').doc(oldCategoryId);
+      const oldCatDoc = await transaction.get(oldCatRef);
+      if (oldCatDoc.exists) {
+        const currentCount = oldCatDoc.data()?.voteCount || 0;
+        transaction.update(oldCatRef, { voteCount: Math.max(0, currentCount - 1) });
+      }
+    }
+
+    // Cast new vote if categoryId is not null
+    if (categoryId) {
+      const newCatRef = eventRef.collection('categories').doc(categoryId);
+      const newCatDoc = await transaction.get(newCatRef);
+      if (!newCatDoc.exists) {
+        throw new Error('Category not found');
+      }
+      const currentCount = newCatDoc.data()?.voteCount || 0;
+      transaction.update(newCatRef, { voteCount: currentCount + 1 });
+
+      // Save/Update vote document
+      const voteData: Vote = {
+        sessionId,
+        eventId,
+        categoryId,
+        votedAt: FieldValue.serverTimestamp(),
+      };
+      transaction.set(voteRef, voteData);
+    } else {
+      // Retracting vote, delete vote document
+      transaction.delete(voteRef);
+    }
+  });
+};
+
+export const getParticipantVote = async (eventId: string, sessionId: string): Promise<Vote | null> => {
+  const doc = await db.collection('events').doc(eventId).collection('votes').doc(sessionId).get();
+  if (!doc.exists) return null;
+  return toDoc<Vote>(doc);
+};
+

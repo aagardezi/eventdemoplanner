@@ -38,6 +38,7 @@ export async function GET(
       return NextResponse.json(sanitizedIdeas);
     }
   } catch (error: any) {
+    console.error('Error fetching ideas:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
@@ -69,6 +70,7 @@ export async function POST(
     const idea = await addIdea(event.id, participantName, participantSessionId, ideaText);
     return NextResponse.json(idea, { status: 201 });
   } catch (error: any) {
+    console.error('Error adding idea:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

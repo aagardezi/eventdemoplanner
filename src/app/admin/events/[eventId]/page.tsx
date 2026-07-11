@@ -36,7 +36,9 @@ interface Category {
   name: string;
   description: string;
   consolidatedDemo: ConsolidatedDemo | null;
+  voteCount?: number;
 }
+
 
 export default function AdminEventPage() {
   const params = useParams();
@@ -93,9 +95,9 @@ export default function AdminEventPage() {
       if (eventData && eventData.code) {
         await Promise.all([fetchIdeas(eventData.code, true), fetchCategories()]);
         if (eventData.status === 'active') {
-          startIdeasPolling(eventData.code);
+          startLivePolling(eventData.code);
         } else {
-          stopIdeasPolling();
+          stopLivePolling();
         }
       }
     } catch (err: any) {
@@ -129,7 +131,8 @@ export default function AdminEventPage() {
     const res = await fetch(`/api/admin/events/${eventId}/categories`);
     if (!res.ok) throw new Error('Failed to fetch categories');
     const data = await res.json();
-    setCategories(data);
+    const sorted = (data as Category[]).sort((a, b) => (b.voteCount || 0) - (a.voteCount || 0));
+    setCategories(sorted);
     setLocalCategories({}); // Clear local overrides
     
     // Check if any category is 'generating' to start polling
@@ -148,7 +151,8 @@ export default function AdminEventPage() {
         const res = await fetch(`/api/admin/events/${eventId}/categories`);
         if (res.ok) {
           const data = await res.json();
-          setCategories(data);
+          const sorted = (data as Category[]).sort((a, b) => (b.voteCount || 0) - (a.voteCount || 0));
+          setCategories(sorted);
           const stillGenerating = data.some((c: Category) => c.consolidatedDemo?.status === 'generating');
           if (!stillGenerating) {
             stopPolling();
@@ -167,23 +171,24 @@ export default function AdminEventPage() {
     }
   };
 
-  const startIdeasPolling = (code: string) => {
+  const startLivePolling = (code: string) => {
     if (ideasPollingInterval.current) return;
     ideasPollingInterval.current = setInterval(async () => {
       try {
-        await fetchIdeas(code, false);
+        await Promise.all([fetchIdeas(code, false), fetchCategories()]);
       } catch (err) {
-        console.error('Ideas polling error:', err);
+        console.error('Live polling error:', err);
       }
     }, 5000); // Poll every 5 seconds
   };
 
-  const stopIdeasPolling = () => {
+  const stopLivePolling = () => {
     if (ideasPollingInterval.current) {
       clearInterval(ideasPollingInterval.current);
       ideasPollingInterval.current = null;
     }
   };
+
 
   const handleArchive = async () => {
     if (!confirm('Are you sure you want to archive this event? Submissions will be closed.')) return;
@@ -192,7 +197,8 @@ export default function AdminEventPage() {
       const res = await fetch(`/api/admin/events/${eventId}/archive`, { method: 'POST' });
       if (!res.ok) throw new Error('Failed to archive event');
       if (event) setEvent({ ...event, status: 'archived' });
-      stopIdeasPolling();
+      stopLivePolling();
+
     } catch (err: any) {
       alert(err.message);
     } finally {
@@ -511,14 +517,18 @@ export default function AdminEventPage() {
                         ) : (
                           <>
                             <div className="space-y-1 pr-4">
-                              <h3 className="text-lg font-bold text-gray-900 flex items-center">
+                              <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                                 {localCat.name}
+                                <span className="bg-blue-100 text-blue-800 text-xs px-2 py-0.5 rounded-full font-semibold">
+                                  {cat.voteCount || 0} {cat.voteCount === 1 ? 'vote' : 'votes'}
+                                </span>
                                 {localCategories[cat.id] && (
                                   <span className="ml-2 text-xs font-normal text-amber-600 italic">(Unsaved changes)</span>
                                 )}
                               </h3>
                               <p className="text-sm text-gray-500 leading-snug">{localCat.description}</p>
                             </div>
+
                             {event.status === 'active' && (
                               <button
                                 onClick={() => startEditCategory(cat)}

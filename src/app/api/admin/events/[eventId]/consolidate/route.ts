@@ -69,6 +69,7 @@ export async function POST(
 
     return NextResponse.json(consolidatedDemo);
   } catch (error: any) {
+    console.error('Error consolidating category:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
