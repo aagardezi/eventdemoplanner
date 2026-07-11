@@ -1,12 +1,20 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
 export default function Home() {
   const [code, setCode] = useState('');
+  const [appMode, setAppMode] = useState<string | null>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    fetch('/api/config')
+      .then((res) => res.json())
+      .then((data) => setAppMode(data.appMode))
+      .catch(() => setAppMode('public'));
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -14,6 +22,7 @@ export default function Home() {
       router.push(`/e/${code.trim().toUpperCase()}`);
     }
   };
+
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
@@ -40,11 +49,13 @@ export default function Home() {
             Join Event
           </button>
         </form>
-        <div className="border-t pt-4">
-          <Link href="/admin" className="text-xs text-gray-500 hover:underline">
-            Admin Dashboard
-          </Link>
-        </div>
+        {appMode === 'admin' && (
+          <div className="border-t pt-4">
+            <Link href="/admin" className="text-xs text-gray-500 hover:underline">
+              Admin Dashboard
+            </Link>
+          </div>
+        )}
       </div>
     </div>
   );
