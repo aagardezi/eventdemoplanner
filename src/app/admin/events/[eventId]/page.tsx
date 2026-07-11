@@ -725,7 +725,7 @@ export default function AdminEventPage() {
               {publicJoinUrl}
             </p>
 
-            <div className="text-2xl font-bold font-mono tracking-widest bg-gray-100 px-6 py-2 rounded-xl border border-gray-200">
+            <div className="text-2xl font-bold font-mono tracking-widest bg-gray-100 text-gray-800 px-6 py-2 rounded-xl border border-gray-200">
               {event.code}
             </div>
           </div>
