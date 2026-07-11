@@ -478,16 +478,35 @@ export default function AdminEventPage() {
           <h2 className="text-2xl font-bold text-gray-900">Categories & Idea Board</h2>
           
           {categories.length === 0 ? (
-            <div className="bg-white p-12 text-center border rounded-2xl border-dashed border-gray-300">
-              <p className="text-gray-500 mb-2">No categories generated yet.</p>
-              {event.status === 'active' && ideas.length > 0 && (
-                <button
-                  onClick={handleGroupIdeas}
-                  disabled={groupingLoading}
-                  className="text-purple-600 hover:underline font-medium text-sm"
-                >
-                  Click "Group Ideas with Gemini" above to start.
-                </button>
+            <div className="space-y-6">
+              <div className="bg-white p-12 text-center border rounded-2xl border-dashed border-gray-300">
+                <p className="text-gray-500 mb-2">No categories generated yet.</p>
+                {event.status === 'active' && ideas.length > 0 && (
+                  <button
+                    onClick={handleGroupIdeas}
+                    disabled={groupingLoading}
+                    className="text-purple-600 hover:underline font-medium text-sm"
+                  >
+                    Click "Group Ideas with Gemini" above to start.
+                  </button>
+                )}
+              </div>
+
+              {ideas.length > 0 && (
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 space-y-4">
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-900">Submitted Ideas ({ideas.length})</h3>
+                    <p className="text-xs text-gray-500">Raw ideas submitted by participants for this event.</p>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {ideas.map((idea) => (
+                      <div key={idea.id} className="p-4 bg-gray-50 rounded-xl border border-gray-100 space-y-1">
+                        <p className="text-sm text-gray-800 leading-snug">{idea.ideaText}</p>
+                        <div className="text-xs text-gray-400">By {idea.participantName}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
           ) : (
